@@ -9,15 +9,18 @@ CLEAN_PATH = PROJECT_ROOT / "data" / "cleaned"
 LAUNCH_DATE = "2026-09-28"
 
 
+
 def load_data():
-    # Load all six exported datasets.
+    # Load all eight exported datasets.
     filenames = {
         "orders": "orders_business_cleaned.csv",
         "hourly": "hourly_profitability.csv",
         "day_night": "day_night_profitability.csv",
         "city": "city_profitability.csv",
         "experiment_summary": "experiment_summary.csv",
-        "experiment": "experiment_customer_level.csv"
+        "experiment": "experiment_customer_level.csv",
+        "weekly_summary": "weekly_experiment_summary.csv",
+        "weekly_tests": "weekly_experiment_tests.csv"
     }
 
     data = {}
@@ -31,6 +34,7 @@ def load_data():
         data[key] = pd.read_csv(filepath)
 
     return data
+
 
 
 def calculate_overview(orders, day_night):
