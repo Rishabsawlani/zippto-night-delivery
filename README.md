@@ -1,9 +1,14 @@
 # Zippto Night Delivery: Business & Experiment Analysis
+
 An end-to-end data analytics project investigating the profitability of midnight grocery delivery and the impact of free delivery incentives.
 
-Live Dashboard: https://zippto-night-delivery.streamlit.app/
+**Live Dashboard:** https://zippto-night-delivery.streamlit.app/
 
-GitHub Repository: https://github.com/Rishabsawlani/zippto-night-delivery
+**GitHub Repository:** https://github.com/Rishabsawlani/zippto-night-delivery
+
+**[View Full Project Report (PDF)](Zippto_Night_Delivery_Final_Report.pdf)**
+
+---
 
 ## 1. Business Problem
 
@@ -94,8 +99,8 @@ Net revenue was calculated as:
 
 Variable contribution margin accounted for:
 
-- Rider costs by operating hour
-- Packaging costs of ₹7 per order
+- Rider costs by operating hour.
+- Packaging costs of ₹7 per order.
 
 Fully loaded night contribution margin additionally accounted for fixed store operating costs of ₹2,300 per store-night.
 
@@ -103,14 +108,14 @@ Fully loaded night contribution margin additionally accounted for fixed store op
 
 The free-delivery experiment was evaluated using:
 
-- Random assignment balance checks
-- City distribution checks
-- Customer tenure comparisons
-- Conversion-rate testing
-- Customer-level order frequency comparisons
-- Welch's t-tests and confidence intervals
-- Regression adjustment for city and customer tenure
-- Weekly treatment-effect analysis with Holm multiple-testing correction
+- Random assignment balance checks.
+- City distribution checks.
+- Customer tenure comparisons.
+- Conversion-rate testing.
+- Customer-level order frequency comparisons.
+- Welch's t-tests and confidence intervals.
+- Regression adjustment for city and customer tenure.
+- Weekly treatment-effect analysis with Holm multiple-testing correction.
 
 ## 5. Interactive Dashboard
 
@@ -126,7 +131,20 @@ The dashboard contains three main sections:
 
 Global filters allow exploration of the KPI summary and order-level drilldown by city, operating hour, week, and experiment group.
 
-## 6. Technology Stack
+## 6. Final Project Report
+
+**[View Full Project Report (PDF)](Zippto_Night_Delivery_Final_Report.pdf)**
+
+The 19-page report documents the complete project, including:
+
+- Data quality audit and cleaning decisions.
+- Business performance and unit economics.
+- Day versus night profitability.
+- Analysis of the 12 business questions.
+- Randomized free-delivery experiment and statistical validation.
+- Key findings, limitations, and business recommendations.
+
+## 7. Technology Stack
 
 | Area | Tools |
 |---|---|
@@ -139,7 +157,7 @@ Global filters allow exploration of the KPI summary and order-level drilldown by
 | Analysis Environment | Jupyter Notebook |
 | Version Control | Git, GitHub |
 
-## 7. Repository Structure
+## 8. Repository Structure
 
 ```text
 zippto-night-delivery/
@@ -159,17 +177,18 @@ zippto-night-delivery/
 │       ├── weekly_experiment_summary.csv
 │       └── weekly_experiment_tests.csv
 │
-├── ├── notebooks/
+├── notebooks/
 │   ├── 01_data_audit_cleaning.ipynb
 │   ├── 02_business_analysis.ipynb
 │   └── 03_experiment_analysis.ipynb
 │
 ├── .gitignore
 ├── README.md
-└── requirements.txt
+├── requirements.txt
+└── Zippto_Night_Delivery_Final_Report.pdf
 ```
 
-## 8. Run Locally
+## 9. Run Locally
 
 Clone the repository:
 
@@ -198,9 +217,13 @@ streamlit run dashboard/app.py
 
 The dashboard uses the cleaned CSV exports included in the repository.
 
-## 9. Reports and Deliverables
+## 10. Reports and Deliverables
 
-The project includes supporting Jupyter notebooks for data cleaning, business analysis, and experiment evaluation, along with a final report documenting the findings, methodology, and recommendations.
+The project includes:
+
+- Three Jupyter notebooks covering data cleaning, business analysis, and experiment evaluation.
+- An interactive Streamlit dashboard.
+- A final PDF report documenting the findings, methodology, and recommendations.
 
 ---
 
