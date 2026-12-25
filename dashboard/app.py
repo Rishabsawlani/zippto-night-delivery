@@ -31,6 +31,8 @@ try:
     day_night = data["day_night"]
     city = data["city"]
     experiment = data["experiment"]
+    weekly_summary = data["weekly_summary"]
+    weekly_tests = data["weekly_tests"]
 
 except Exception as error:
     st.error(f"Unable to load dashboard data: {error}")
@@ -346,6 +348,101 @@ with experiment_tab:
     )
 
     st.plotly_chart(figure, use_container_width=True)
+
+
+
+    # ---------------------------------------------------------
+    # WEEKLY EXPERIMENT TRENDS
+    # ---------------------------------------------------------
+
+    st.divider()
+    st.subheader("Weekly Experiment Trends")
+
+    # Sort weekly summary data by experiment week.
+    weekly_chart_data = weekly_summary.sort_values("week_number").copy()
+
+    # Compare weekly orders per assigned customer.
+    figure = px.line(
+        weekly_chart_data,
+        x="week_number",
+        y="orders_per_user",
+        color="experiment_group",
+        markers=True,
+        title="Weekly Orders per Assigned Customer",
+        labels={
+            "week_number": "Experiment Week",
+            "orders_per_user": "Orders per User",
+            "experiment_group": "Experiment Group"
+        }
+    )
+
+    figure.update_xaxes(dtick=1)
+    st.plotly_chart(figure, use_container_width=True)
+
+    # Compare weekly contribution margin per assigned customer.
+    figure = px.line(
+        weekly_chart_data,
+        x="week_number",
+        y="cm_per_user",
+        color="experiment_group",
+        markers=True,
+        title="Weekly Contribution Margin per Assigned Customer",
+        labels={
+            "week_number": "Experiment Week",
+            "cm_per_user": "CM per User (₹)",
+            "experiment_group": "Experiment Group"
+        }
+    )
+
+    figure.add_hline(y=0, line_dash="dash", line_color="gray")
+    figure.update_xaxes(dtick=1)
+    st.plotly_chart(figure, use_container_width=True)
+
+    # Display weekly statistical test results.
+    st.subheader("Weekly Order Frequency Statistical Tests")
+
+    weekly_test_display = (
+        weekly_tests.sort_values("week_number")
+        [[
+            "week_number",
+            "control_orders_per_user",
+            "treatment_orders_per_user",
+            "absolute_effect",
+            "relative_lift_pct",
+            "ci_lower",
+            "ci_upper",
+            "p_value"
+        ]]
+        .rename(columns={
+            "week_number": "Week",
+            "control_orders_per_user": "Control Orders / User",
+            "treatment_orders_per_user": "Free Delivery Orders / User",
+            "absolute_effect": "Absolute Effect",
+            "relative_lift_pct": "Relative Lift (%)",
+            "ci_lower": "95% CI Lower",
+            "ci_upper": "95% CI Upper",
+            "p_value": "P-value"
+        })
+    )
+
+    st.dataframe(
+        weekly_test_display.round(5),
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.caption(
+        "P-values shown are unadjusted weekly Welch test results. "
+        "Confidence intervals represent the difference in orders "
+        "per assigned customer between the two groups."
+    )
+
+    st.info(
+        "The order-frequency lift weakened over the eight weeks. "
+        "The treatment group generated lower contribution margin "
+        "per assigned customer in every observed week."
+    )
+
 
     # Display the experiment metrics table.
     st.subheader("Experiment Performance Summary")
