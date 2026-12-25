@@ -1,5 +1,18 @@
+# Keep raw data private
 data/raw/
-data/cleaned/
+
+# Ignore cleaned data except files required by the dashboard
+data/*
+!data/cleaned/
+data/cleaned/*
+!data/cleaned/orders_business_cleaned.csv
+!data/cleaned/hourly_profitability.csv
+!data/cleaned/day_night_profitability.csv
+!data/cleaned/city_profitability.csv
+!data/cleaned/experiment_summary.csv
+!data/cleaned/experiment_customer_level.csv
+!data/cleaned/weekly_experiment_summary.csv
+!data/cleaned/weekly_experiment_tests.csv
 .venv/
 __pycache__/
 .ipynb_checkpoints/
