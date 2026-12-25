@@ -124,3 +124,120 @@ def calculate_experiment_metrics(experiment):
     )
 
     return summary
+
+
+
+
+def calculate_filtered_dashboard(
+    orders,
+    experiment,
+    selected_city,
+    selected_hour_band,
+    selected_week,
+    selected_experiment_group
+):
+    # Work on a copy so existing dashboard calculations remain untouched.
+    df = orders.copy()
+
+    # Keep delivered orders from the project launch date onward.
+    df["order_date"] = pd.to_datetime(df["order_date"])
+    df["order_hour"] = pd.to_numeric(df["order_hour"])
+
+    df = df[
+        (df["order_date"] >= pd.Timestamp(LAUNCH_DATE)) &
+        (df["status"].str.upper() == "DELIVERED")
+    ].copy()
+
+    # Calculate experiment week: launch week is Week 1.
+    df["week_number"] = (
+        (df["order_date"] - pd.Timestamp(LAUNCH_DATE)).dt.days // 7
+    ) + 1
+
+    # Join experiment assignment onto order-level data.
+    experiment_groups = experiment[
+        ["customer_id", "experiment_group"]
+    ].drop_duplicates()
+
+    df = df.merge(
+        experiment_groups,
+        on="customer_id",
+        how="left",
+        validate="many_to_one"
+    )
+
+    # City filter.
+    if selected_city != "All":
+        df = df[df["city"] == selected_city]
+
+    # Hour band filter.
+    if selected_hour_band == "Night (00–03)":
+        df = df[df["order_hour"].between(0, 3)]
+    elif selected_hour_band == "Day (04–23)":
+        df = df[df["order_hour"].between(4, 23)]
+
+    # Experiment group filter.
+    if selected_experiment_group == "Control":
+        df = df[df["experiment_group"].str.lower() == "control"]
+    elif selected_experiment_group == "Free Delivery":
+        df = df[
+            df["experiment_group"].str.lower() == "free_delivery"
+        ]
+
+    # Week filter.
+    if selected_week != "All":
+        df = df[df["week_number"] == selected_week]
+
+    # Calculate filtered KPIs.
+    total_orders = len(df)
+    total_gmv = df["gmv"].sum()
+    aov = total_gmv / total_orders if total_orders else 0
+
+    # Rider costs by order hour.
+    rider_cost = pd.Series(34, index=df.index)
+    rider_cost[df["order_hour"].between(0, 3)] = 58
+    rider_cost[df["order_hour"].between(4, 5)] = 42
+    rider_cost[df["order_hour"].between(22, 23)] = 42
+
+    # Variable contribution margin.
+    net_revenue = 0.22 * (df["gmv"] - df["discount"]) + df["delivery_fee"]
+
+    df["variable_cm"] = net_revenue - rider_cost - 7
+
+    total_cm = df["variable_cm"].sum()
+    cm_per_order = total_cm / total_orders if total_orders else 0
+
+    # Repeat rate: customers placing more than one filtered order.
+    customer_orders = df.groupby("customer_id").size()
+    active_customers = len(customer_orders)
+
+    repeat_customers = (
+        (customer_orders > 1).sum()
+    )
+
+    repeat_rate = (
+        repeat_customers / active_customers * 100
+        if active_customers else 0
+    )
+
+    # On-time delivery rate, using records with both time fields present.
+    valid_delivery_times = df.dropna(
+        subset=["delivered_minutes", "promised_minutes"]
+    )
+
+    if len(valid_delivery_times):
+        on_time_rate = (
+            valid_delivery_times["delivered_minutes"]
+            <= valid_delivery_times["promised_minutes"]
+        ).mean() * 100
+    else:
+        on_time_rate = 0
+
+    return {
+        "orders": df,
+        "total_orders": total_orders,
+        "total_gmv": total_gmv,
+        "aov": aov,
+        "cm_per_order": cm_per_order,
+        "repeat_rate": repeat_rate,
+        "on_time_rate": on_time_rate
+    }
