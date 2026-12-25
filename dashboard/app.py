@@ -166,11 +166,11 @@ st.divider()
 # ORDER-LEVEL DRILL-DOWN
 # ---------------------------------------------------------
 
-with st.expander("Explore Filtered Orders"):
+
+with st.expander("Explore Filtered Orders", expanded=False):
 
     st.write(
-        f"Showing {len(filtered_orders):,} delivered orders matching "
-        "the selected filters."
+        f"{len(filtered_orders):,} delivered orders match your selected filters."
     )
 
     drilldown_columns = [
@@ -189,11 +189,54 @@ with st.expander("Explore Filtered Orders"):
         "delivered_minutes"
     ]
 
+    # Search by order ID or customer ID.
+    search_term = st.text_input(
+        "Search Order ID or Customer ID",
+        placeholder="Enter an order ID or customer ID"
+    )
+
+    drilldown_view = filtered_orders.copy()
+
+    if search_term.strip():
+        search_term = search_term.strip()
+
+        matching_rows = (
+            drilldown_view["order_id"].astype(str).str.contains(
+                search_term, case=False, na=False
+            )
+            |
+            drilldown_view["customer_id"].astype(str).str.contains(
+                search_term, case=False, na=False
+            )
+        )
+
+        drilldown_view = drilldown_view[matching_rows]
+
+    st.caption(f"Matching records: {len(drilldown_view):,}")
+
+    # Download all matching filtered records.
+    st.download_button(
+        label="Download Filtered Orders CSV",
+        data=drilldown_view[drilldown_columns].to_csv(index=False),
+        file_name="zippto_filtered_orders.csv",
+        mime="text/csv"
+    )
+
+    # Limit displayed rows to keep the dashboard responsive.
+    display_limit = st.selectbox(
+        "Rows to display",
+        [100, 250, 500, 1000],
+        index=1
+    )
+
+    display_data = (
+        drilldown_view[drilldown_columns]
+        .sort_values("order_date", ascending=False)
+        .head(display_limit)
+    )
+
     st.dataframe(
-        filtered_orders[drilldown_columns].sort_values(
-            "order_date",
-            ascending=False
-        ),
+        display_data,
         use_container_width=True,
         hide_index=True,
         column_config={
@@ -213,7 +256,6 @@ with st.expander("Explore Filtered Orders"):
         }
     )
 
-st.divider()
 
 
 
@@ -230,84 +272,118 @@ with overview_tab:
 
     st.header("Business Performance Since Launch")
 
-    # Display the main business KPIs.
+    
+    # Display filter-responsive business KPIs.
     col1, col2, col3 = st.columns(3)
 
     col1.metric(
         "Delivered Orders",
-        f"{overview['total_orders']:,}"
+        f"{filtered_dashboard['total_orders']:,}"
     )
 
     col2.metric(
         "Night Order Share",
-        f"{overview['night_share']:.2f}%"
+        f"{filtered_dashboard['night_share']:.2f}%"
     )
 
     col3.metric(
         "Night Orders",
-        f"{overview['night_orders']:,}"
+        f"{filtered_dashboard['night_orders']:,}"
     )
 
     col4, col5, col6 = st.columns(3)
 
     col4.metric(
         "Day AOV",
-        f"₹{overview['day_aov']:,.2f}"
+        f"₹{filtered_dashboard['day_aov']:,.2f}"
     )
 
     col5.metric(
         "Night AOV",
-        f"₹{overview['night_aov']:,.2f}"
+        f"₹{filtered_dashboard['night_aov']:,.2f}"
     )
 
     col6.metric(
         "Night Refund Rate",
-        f"{overview['night_refund_rate']:.2f}%"
+        f"{filtered_dashboard['night_refund_rate']:.2f}%"
     )
 
     st.divider()
 
-    # Compare day and night contribution margin per order.
-    st.subheader("Day vs Night Contribution Margin")
 
-    cm_chart = day_night[["period", "cm_per_order"]].copy()
 
-    figure = px.bar(
-        cm_chart,
-        x="period",
-        y="cm_per_order",
-        color="period",
-        text_auto=".2f",
-        title="Contribution Margin per Order",
-        labels={
-            "period": "Period",
-            "cm_per_order": "CM per Order (₹)"
-        }
+    # Compare filtered day and night variable contribution margin.
+    st.subheader("Filtered Day vs Night Contribution Margin")
+
+    period_orders = filtered_orders.copy()
+
+    period_orders["period"] = period_orders["order_hour"].apply(
+        lambda hour: "Night" if 0 <= hour <= 3 else "Day"
     )
 
-    figure.add_hline(y=0, line_dash="dash", line_color="gray")
-    st.plotly_chart(figure, use_container_width=True)
-    figure.update_layout(
-        yaxis=dict(title="Contribution Margin per Order", tickprefix="₹"),
-        xaxis_title="Operating Period",
-        showlegend=False
+    period_summary = (
+        period_orders.groupby("period")
+        .agg(
+            delivered_orders=("order_id", "count"),
+            total_variable_cm=("variable_cm", "sum")
+        )
+        .reset_index()
     )
 
-    # Show the key business takeaway.
+    period_summary["cm_per_order"] = (
+        period_summary["total_variable_cm"]
+        / period_summary["delivered_orders"]
+    )
+
+    if not period_summary.empty:
+
+        figure = px.bar(
+            period_summary,
+            x="period",
+            y="cm_per_order",
+            color="period",
+            text_auto=".2f",
+            title="Filtered Variable CM per Order",
+            labels={
+                "period": "Operating Period",
+                "cm_per_order": "Variable CM per Order (₹)"
+            }
+        )
+
+        figure.add_hline(y=0, line_dash="dash", line_color="gray")
+
+        figure.update_layout(
+            yaxis=dict(title="Variable CM per Order", tickprefix="₹"),
+            showlegend=False
+        )
+
+        st.plotly_chart(figure, use_container_width=True)
+
+    else:
+        st.info("No orders match the selected filters.")
+
+    st.caption(
+        "This filtered chart shows variable contribution margin and excludes "
+        "fixed night-store costs."
+    )
+
+
+    # Full-period business takeaway.
     st.info(
         "Night orders account for 16.89% of delivered orders since launch, "
         "but night contribution margin is negative at approximately ₹21.52 "
-        "per order. Day operations generate approximately ₹97.17 per order."
+        "per order. Day operations generate approximately ₹97.17 per order. "
+        "These are full-period fully loaded contribution margin figures."
     )
 
-    # Compare refund rates across periods.
-    st.subheader("Refund Rate Comparison")
+    # Filter-responsive refund rate comparison.
+    st.subheader("Filtered Refund Rate Comparison")
 
     refund_chart = pd.DataFrame({
         "Period": ["Day", "Night"],
         "Refund Rate (%)": [
-            overview["day_refund_rate"],
-            overview["night_refund_rate"]
+            filtered_dashboard["day_refund_rate"],
+            filtered_dashboard["night_refund_rate"]
         ]
     })
 
@@ -317,14 +393,23 @@ with overview_tab:
         y="Refund Rate (%)",
         color="Period",
         text_auto=".2f",
-        title="Refunded GMV as a Percentage of Delivered GMV"
+        title="Refunded GMV as a Percentage of Original Order GMV"
     )
+
     figure.update_layout(
-        yaxis_title="Refunded GMV (% of Delivered GMV)",
+        yaxis_title="Refund Rate",
         yaxis_ticksuffix="%",
         showlegend=False
     )
+
     st.plotly_chart(figure, use_container_width=True)
+
+    st.caption(
+        "Refunds are matched to their original delivered orders and "
+        "classified by the original order's operating period. "
+        "Rates are calculated using refunded GMV divided by original GMV."
+    )
+
 
 
 # ---------------------------------------------------------
@@ -332,186 +417,212 @@ with overview_tab:
 # ---------------------------------------------------------
 with economics_tab:
 
-    st.header("Night Delivery Unit Economics")
+    st.header("Unit Economics")
 
-    # Compare city-level contribution margin per order.
-    st.subheader("City-wise Contribution Margin per Order")
+    # ---------------------------------------------------------
+    # CITY-WISE VARIABLE CONTRIBUTION MARGIN
+    # ---------------------------------------------------------
 
-    night_city = city[
-        city["period"].str.lower() == "night"
-    ].copy()
+    st.subheader("Filtered City-wise Variable CM per Order")
 
-    night_city = night_city.sort_values("cm_per_order")
+    city_data = filtered_orders.copy()
 
-    figure = px.bar(
-        night_city,
-        x="city",
-        y="cm_per_order",
-        color="cm_per_order",
-        text_auto=".2f",
-        title="Night CM per Order by City",
-        labels={
+    city_summary = (
+        city_data.groupby("city")
+        .agg(
+            delivered_orders=("order_id", "count"),
+            variable_cm=("variable_cm", "sum")
+        )
+        .reset_index()
+    )
+
+    city_summary["cm_per_order"] = (
+        city_summary["variable_cm"]
+        / city_summary["delivered_orders"]
+    )
+
+    city_summary = city_summary.sort_values("cm_per_order")
+
+    if not city_summary.empty:
+
+        figure = px.bar(
+            city_summary,
+            x="city",
+            y="cm_per_order",
+            color="cm_per_order",
+            text_auto=".2f",
+            title="Filtered Variable CM per Order by City",
+            labels={
+                "city": "City",
+                "cm_per_order": "Variable CM per Order (₹)"
+            },
+            color_continuous_midpoint=0
+        )
+
+        figure.add_hline(y=0, line_dash="dash", line_color="gray")
+
+        figure.update_layout(
+            yaxis=dict(title="Variable CM per Order", tickprefix="₹"),
+            xaxis_title="City"
+        )
+
+        st.plotly_chart(figure, use_container_width=True)
+
+        st.subheader("Filtered City-level Profitability Details")
+
+        city_display = city_summary.rename(columns={
             "city": "City",
-            "cm_per_order": "CM per Order (₹)"
-        },
-        color_continuous_midpoint=0
-    )
+            "delivered_orders": "Delivered Orders",
+            "variable_cm": "Variable CM (₹)",
+            "cm_per_order": "Variable CM per Order (₹)"
+        })
 
-    figure.add_hline(y=0, line_dash="dash", line_color="gray")
+        st.dataframe(
+            city_display,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Delivered Orders": st.column_config.NumberColumn(format="%d"),
+                "Variable CM (₹)": st.column_config.NumberColumn(format="₹%.2f"),
+                "Variable CM per Order (₹)": st.column_config.NumberColumn(format="₹%.2f")
+            }
+        )
 
-    figure.update_layout(
-        yaxis=dict(title="Contribution Margin per Order", tickprefix="₹"),
-        xaxis_title="City",
-        showlegend=False
-    )
-    st.plotly_chart(figure, use_container_width=True)
+    else:
+        st.info("No orders match the selected filters.")
 
-    # Display the city profitability table.
-    st.subheader("City-level Profitability Details")
-
-    city_display = night_city[
-        [
-            "city",
-            "delivered_orders",
-            "variable_cm",
-            "fixed_store_cost",
-            "fully_loaded_cm",
-            "cm_per_order"
-        ]
-    ].rename(columns={
-        "city": "City",
-        "delivered_orders": "Night Orders",
-        "variable_cm": "Variable CM (₹)",
-        "fixed_store_cost": "Fixed Store Cost (₹)",
-        "fully_loaded_cm": "Fully Loaded CM (₹)",
-        "cm_per_order": "CM per Order (₹)"
-    })
-
-    st.dataframe(
-        city_display,
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "Night Orders": st.column_config.NumberColumn(format="%d"),
-            "Variable CM (₹)": st.column_config.NumberColumn(format="₹%.2f"),
-            "Fixed Store Cost (₹)": st.column_config.NumberColumn(format="₹%.2f"),
-            "Fully Loaded CM (₹)": st.column_config.NumberColumn(format="₹%.2f"),
-            "CM per Order (₹)": st.column_config.NumberColumn(format="₹%.2f")
-        }
+    st.caption(
+        "City-level analysis follows the selected global filters "
+        "and excludes fixed store costs."
     )
 
     st.divider()
 
-    # Compare variable and fully loaded CM across operating hours.
-    st.subheader("Hourly Contribution Margin")
+    # ---------------------------------------------------------
+    # HOURLY VARIABLE CONTRIBUTION MARGIN
+    # ---------------------------------------------------------
 
-    hourly_chart = hourly.sort_values("order_hour").copy()
+    st.subheader("Filtered Hourly Contribution Margin")
 
-    figure = px.line(
-        hourly_chart,
-        x="order_hour",
-        y=[
-            "variable_cm_per_order",
-            "fully_loaded_cm_per_order"
-        ],
-        markers=True,
-        title="Contribution Margin per Order by Hour",
-        labels={
-            "order_hour": "Hour of Day",
-            "value": "CM per Order (₹)",
-            "variable_cm_per_order": "Variable CM",
-            "fully_loaded_cm_per_order": "Fully Loaded CM"
-        }
-    )
+    hourly_filtered = filtered_orders.copy()
 
-    figure.add_hline(y=0, line_dash="dash", line_color="gray")
-
-    figure.update_layout(
-        xaxis=dict(
-            title="Hour of Day",
-            tickmode="linear",
-            tick0=0,
-            dtick=1,
-            range=[0, 23]
-        ),
-        yaxis=dict(
-            title="Contribution Margin per Order (₹)",
-            tickprefix="₹"
-        ),
-        legend_title_text="Margin Type"
-    )
-
-    figure.for_each_trace(
-        lambda trace: trace.update(
-            name={
-                "variable_cm_per_order": "Variable CM",
-                "fully_loaded_cm_per_order": "Fully Loaded CM"
-            }.get(trace.name, trace.name)
+    hourly_summary = (
+        hourly_filtered.groupby("order_hour")
+        .agg(
+            delivered_orders=("order_id", "count"),
+            total_variable_cm=("variable_cm", "sum")
         )
+        .reset_index()
+        .sort_values("order_hour")
     )
 
-    st.plotly_chart(figure, use_container_width=True)
+    hourly_summary["variable_cm_per_order"] = (
+        hourly_summary["total_variable_cm"]
+        / hourly_summary["delivered_orders"]
+    )
+
+    if not hourly_summary.empty:
+
+        hourly_summary["hour_label"] = (
+            hourly_summary["order_hour"].astype(int).astype(str).str.zfill(2)
+            + ":00"
+        )
+
+        figure = px.line(
+            hourly_summary,
+            x="hour_label",
+            y="variable_cm_per_order",
+            markers=True,
+            text="variable_cm_per_order",
+            title="Filtered Variable CM per Order by Hour",
+            labels={
+                "hour_label": "Hour of Day",
+                "variable_cm_per_order": "Variable CM per Order (₹)"
+            }
+        )
+
+        figure.add_hline(y=0, line_dash="dash", line_color="gray")
+
+        figure.update_traces(
+            texttemplate="%{text:.2f}",
+            textposition="top center"
+        )
+
+        figure.update_layout(
+            xaxis_title="Hour of Day",
+            yaxis=dict(
+                title="Variable CM per Order (₹)",
+                tickprefix="₹"
+            ),
+            showlegend=False
+        )
+
+        st.plotly_chart(figure, use_container_width=True)
+
+    else:
+        st.info("No hourly data matches the selected filters.")
 
     st.caption(
-        "Important: Fixed night-store costs are allocated equally across "
-        "the four night hours for this hourly view. This is a reporting "
-        "assumption, not the actual cost incurred independently in each hour."
-    )
-
-    # Display the overall day and night profitability table.
-    st.subheader("Day vs Night Profitability")
-
-    day_night_display = day_night.rename(columns={
-        "period": "Operating Period",
-        "delivered_orders": "Delivered Orders",
-        "variable_cm": "Variable Contribution Margin (₹)",
-        "fixed_store_cost": "Fixed Store Costs (₹)",
-        "fully_loaded_cm": "Fully Loaded Contribution Margin (₹)",
-        "cm_per_order": "Fully Loaded CM per Order (₹)"
-    })
-
-    st.dataframe(
-        day_night_display,
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "Delivered Orders": st.column_config.NumberColumn(format="%d"),
-            "Variable Contribution Margin (₹)": st.column_config.NumberColumn(format="₹%.2f"),
-            "Fixed Store Costs (₹)": st.column_config.NumberColumn(format="₹%.2f"),
-            "Fully Loaded Contribution Margin (₹)": st.column_config.NumberColumn(format="₹%.2f"),
-            "Fully Loaded CM per Order (₹)": st.column_config.NumberColumn(format="₹%.2f")
-        }
+        "Hourly analysis follows the selected global filters "
+        "and excludes fixed store costs."
     )
 
 
 # ---------------------------------------------------------
 # TAB 3: EXPERIMENT ANALYSIS
 # ---------------------------------------------------------
+
 with experiment_tab:
 
     st.header("Free Delivery Experiment")
+
     st.write(
         "Comparison of customers randomly assigned to Control "
         "and Free Delivery groups."
     )
 
-    # Retrieve the two experiment groups.
-    control = experiment_metrics[
+    st.info(
+        "Experiment results use the full randomized customer population. "
+        "Global dashboard filters do not alter these results, preserving "
+        "the original experiment comparison."
+    )
+
+    # ---------------------------------------------------------
+    # EXPERIMENT GROUP DATA
+    # ---------------------------------------------------------
+
+    control_data = experiment_metrics[
         experiment_metrics["experiment_group"] == "control"
     ]
 
-    treatment = experiment_metrics[
+    treatment_data = experiment_metrics[
         experiment_metrics["experiment_group"] == "free_delivery"
     ]
 
-    if control.empty or treatment.empty:
+    if control_data.empty or treatment_data.empty:
         st.error("Expected experiment groups were not found in the dataset.")
         st.stop()
 
-    control = control.iloc[0]
-    treatment = treatment.iloc[0]
+    control = control_data.iloc[0]
+    treatment = treatment_data.iloc[0]
 
-    # Display the main experiment metrics.
+    # Calculate treatment effects directly from the data.
+    order_lift = (
+        treatment["orders_per_user"] / control["orders_per_user"] - 1
+    ) * 100
+
+    conversion_difference = (
+        treatment["conversion_rate"] - control["conversion_rate"]
+    )
+
+    cm_change = treatment["cm_per_user"] - control["cm_per_user"]
+
+    # ---------------------------------------------------------
+    # MAIN EXPERIMENT KPIs
+    # ---------------------------------------------------------
+
+    st.subheader("Experiment Performance")
+
     col1, col2, col3 = st.columns(3)
 
     col1.metric(
@@ -522,21 +633,22 @@ with experiment_tab:
     col2.metric(
         "Free Delivery Orders / User",
         f"{treatment['orders_per_user']:.4f}",
-        f"{(treatment['orders_per_user'] / control['orders_per_user'] - 1) * 100:.2f}%"
+        f"{order_lift:+.2f}%"
     )
 
-    cm_change = treatment["cm_per_user"] - control["cm_per_user"]
-
     col3.metric(
-        "CM per User",
+        "Treatment CM / User",
         f"₹{treatment['cm_per_user']:.2f}",
-        f"-₹{abs(cm_change):.2f}" if cm_change < 0 else f"+₹{cm_change:.2f}",
-        delta_color="normal"
+        f"₹{cm_change:+.2f}",
+        delta_color="inverse"
     )
 
     st.divider()
 
-    # Compare conversion rates between the two groups.
+    # ---------------------------------------------------------
+    # CUSTOMER CONVERSION
+    # ---------------------------------------------------------
+
     st.subheader("Customer Conversion")
 
     conversion_chart = pd.DataFrame({
@@ -553,8 +665,12 @@ with experiment_tab:
         y="Conversion Rate (%)",
         color="Group",
         text_auto=".2f",
-        title="Percentage of Assigned Customers Who Ordered"
+        title="Percentage of Assigned Customers Who Ordered",
+        labels={
+            "Conversion Rate (%)": "Conversion Rate (%)"
+        }
     )
+
     figure.update_layout(
         yaxis_title="Conversion Rate",
         yaxis_ticksuffix="%",
@@ -564,11 +680,15 @@ with experiment_tab:
     st.plotly_chart(figure, use_container_width=True)
 
     st.caption(
-        "Conversion difference: +0.35 percentage points. "
-        "This difference was not statistically significant (p = 0.3773)."
+        f"Conversion difference: {conversion_difference:+.2f} "
+        "percentage points. This difference was not statistically "
+        "significant (p = 0.3773)."
     )
 
-    # Compare contribution margin per assigned customer.
+    # ---------------------------------------------------------
+    # CONTRIBUTION MARGIN PER ASSIGNED CUSTOMER
+    # ---------------------------------------------------------
+
     st.subheader("Contribution Margin per Assigned Customer")
 
     cm_user_chart = pd.DataFrame({
@@ -585,27 +705,46 @@ with experiment_tab:
         y="CM per User (₹)",
         color="Group",
         text_auto=".2f",
-        title="Variable Contribution Margin per Assigned Customer"
+        title="Variable Contribution Margin per Assigned Customer",
+        labels={
+            "CM per User (₹)": "CM per Assigned Customer (₹)"
+        }
     )
+
+    figure.add_hline(
+        y=0,
+        line_dash="dash",
+        line_color="gray"
+    )
+
     figure.update_layout(
-        yaxis=dict(title="CM per Assigned Customer", tickprefix="₹"),
+        yaxis=dict(
+            title="CM per Assigned Customer",
+            tickprefix="₹"
+        ),
         showlegend=False
     )
+
     st.plotly_chart(figure, use_container_width=True)
 
+    st.caption(
+        f"Free delivery changed contribution margin by ₹{cm_change:.2f} "
+        "per assigned customer."
+    )
 
+    st.divider()
 
     # ---------------------------------------------------------
     # WEEKLY EXPERIMENT TRENDS
     # ---------------------------------------------------------
 
-    st.divider()
     st.subheader("Weekly Experiment Trends")
 
-    # Sort weekly summary data by experiment week.
-    weekly_chart_data = weekly_summary.sort_values("week_number").copy()
+    weekly_chart_data = weekly_summary.sort_values(
+        "week_number"
+    ).copy()
 
-    # Compare weekly orders per assigned customer.
+    # Weekly order frequency.
     figure = px.line(
         weekly_chart_data,
         x="week_number",
@@ -620,16 +759,19 @@ with experiment_tab:
         }
     )
 
-    figure.update_xaxes(dtick=1)
+    figure.update_xaxes(
+        dtick=1,
+        title="Experiment Week"
+    )
 
     figure.update_layout(
         yaxis_title="Orders per Assigned Customer",
-        xaxis=dict(title="Experiment Week", dtick=1),
         legend_title_text="Experiment Group"
     )
+
     st.plotly_chart(figure, use_container_width=True)
 
-    # Compare weekly contribution margin per assigned customer.
+    # Weekly contribution margin.
     figure = px.line(
         weekly_chart_data,
         x="week_number",
@@ -644,16 +786,31 @@ with experiment_tab:
         }
     )
 
-    figure.add_hline(y=0, line_dash="dash", line_color="gray")
-    figure.update_xaxes(dtick=1)
+    figure.add_hline(
+        y=0,
+        line_dash="dash",
+        line_color="gray"
+    )
+
+    figure.update_xaxes(
+        dtick=1,
+        title="Experiment Week"
+    )
+
     figure.update_layout(
-        yaxis=dict(title="CM per Assigned Customer", tickprefix="₹"),
-        xaxis=dict(title="Experiment Week", dtick=1),
+        yaxis=dict(
+            title="CM per Assigned Customer",
+            tickprefix="₹"
+        ),
         legend_title_text="Experiment Group"
     )
+
     st.plotly_chart(figure, use_container_width=True)
 
-    # Display weekly statistical test results.
+    # ---------------------------------------------------------
+    # WEEKLY STATISTICAL TESTS
+    # ---------------------------------------------------------
+
     st.subheader("Weekly Order Frequency Statistical Tests")
 
     weekly_test_display = (
@@ -708,8 +865,12 @@ with experiment_tab:
         "per assigned customer in every observed week."
     )
 
+    st.divider()
 
-    # Display the experiment metrics table.
+    # ---------------------------------------------------------
+    # EXPERIMENT PERFORMANCE SUMMARY TABLE
+    # ---------------------------------------------------------
+
     st.subheader("Experiment Performance Summary")
 
     display_metrics = experiment_metrics[
@@ -737,20 +898,46 @@ with experiment_tab:
         use_container_width=True,
         hide_index=True,
         column_config={
-            "experiment_group": st.column_config.TextColumn("Experiment Group"),
-            "assigned_users": st.column_config.NumberColumn("Assigned Users", format="%d"),
-            "night_orders": st.column_config.NumberColumn("Night Orders", format="%d"),
-            "conversion_rate": st.column_config.NumberColumn("Conversion Rate (%)", format="%.2f%%"),
-            "orders_per_user": st.column_config.NumberColumn("Orders / User", format="%.4f"),
-            "aov": st.column_config.NumberColumn("AOV (₹)", format="₹%.2f"),
-            "revenue_per_user": st.column_config.NumberColumn("Revenue / User (₹)", format="₹%.2f"),
-            "cm_per_user": st.column_config.NumberColumn("CM / User (₹)", format="₹%.2f")
+            "experiment_group": st.column_config.TextColumn(
+                "Experiment Group"
+            ),
+            "assigned_users": st.column_config.NumberColumn(
+                "Assigned Users",
+                format="%d"
+            ),
+            "night_orders": st.column_config.NumberColumn(
+                "Night Orders",
+                format="%d"
+            ),
+            "conversion_rate": st.column_config.NumberColumn(
+                "Conversion Rate (%)",
+                format="%.2f%%"
+            ),
+            "orders_per_user": st.column_config.NumberColumn(
+                "Orders / User",
+                format="%.4f"
+            ),
+            "aov": st.column_config.NumberColumn(
+                "AOV (₹)",
+                format="₹%.2f"
+            ),
+            "revenue_per_user": st.column_config.NumberColumn(
+                "Revenue / User (₹)",
+                format="₹%.2f"
+            ),
+            "cm_per_user": st.column_config.NumberColumn(
+                "CM / User (₹)",
+                format="₹%.2f"
+            )
         }
     )
 
     st.divider()
 
-    # Present the confirmed statistical results and business conclusion.
+    # ---------------------------------------------------------
+    # STATISTICAL FINDINGS
+    # ---------------------------------------------------------
+
     st.subheader("Statistical Findings")
 
     st.markdown("""
@@ -781,7 +968,6 @@ with experiment_tab:
         "Experiment contribution margin is variable CM and excludes shared "
         "fixed night-store costs. Statistical results are from Notebook 03."
     )
-
 
 # Display the data period and dashboard note.
 st.divider()

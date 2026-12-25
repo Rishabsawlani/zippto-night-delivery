@@ -66,11 +66,12 @@ The experiment included 42,000 randomly assigned customers:
 | Conversion Rate | 21.18% | 21.53% |
 
 **Key observations:**
-
+- The increase in night-order frequency declined over the eight-week experiment, with the effect no longer statistically         significant in the final weeks.
+- Weekly analysis used Holm correction to account for multiple comparisons.
 - Free delivery increased night orders per assigned user by approximately **14.86%**.
 - The increase in conversion rate was not statistically significant.
 - Contribution margin per assigned user decreased by approximately **₹12.48**.
-- The order-volume increase did not compensate for the delivery-fee revenue sacrificed.
+- The additional order volume was insufficient to offset the lost delivery-fee revenue, resulting in lower contribution margin per assigned user.
 
 **Business recommendation:** Avoid a blanket free-delivery rollout. Consider targeted incentives, minimum-order thresholds, and more selective customer segments.
 
@@ -86,7 +87,8 @@ Major data preparation steps included:
 - Standardizing timestamps to Indian Standard Time (IST).
 - Excluding 900 test orders.
 - Recovering 96,114 city values using store-level information.
-- Retaining valid refund records and accounting for negative GMV appropriately.
+- Retaining refund records in the cleaned dataset while excluding refunded orders from delivered-order metrics where appropriate.
+- Preserving negative GMV records as refund-related transactions rather than treating them as ordinary delivered orders.
 - Creating a cleaned business dataset for downstream analysis.
 
 The final business dataset contained **335,647 order records**.
@@ -129,7 +131,7 @@ The dashboard contains three main sections:
 - **Unit Economics:** Profitability across operating hours, cities, and day/night periods.
 - **Experiment Analysis:** Control versus free-delivery performance, customer-level outcomes, and weekly experiment results.
 
-Global filters allow exploration of the KPI summary and order-level drilldown by city, operating hour, week, and experiment group.
+Global filters support interactive exploration by city, operating hour, experiment week, and experiment group, with filtered KPI summaries and order-level records.
 
 ## 6. Final Project Report
 
