@@ -1,5 +1,4 @@
-Zippto Night Delivery: Business & Experiment Analysis
-
+# Zippto Night Delivery: Business & Experiment Analysis
 An end-to-end data analytics project investigating the profitability of midnight grocery delivery and the impact of free delivery incentives.
 
 Live Dashboard: https://zippto-night-delivery.streamlit.app/
@@ -125,7 +124,7 @@ The dashboard contains three main sections:
 - **Unit Economics:** Profitability across operating hours, cities, and day/night periods.
 - **Experiment Analysis:** Control versus free-delivery performance, customer-level outcomes, and weekly experiment results.
 
-Global filters allow exploration by city, operating hour, week, and experiment group.
+Global filters allow exploration of the KPI summary and order-level drilldown by city, operating hour, week, and experiment group.
 
 ## 6. Technology Stack
 
@@ -160,7 +159,10 @@ zippto-night-delivery/
 │       ├── weekly_experiment_summary.csv
 │       └── weekly_experiment_tests.csv
 │
-├── notebooks/
+├── ├── notebooks/
+│   ├── 01_data_audit_cleaning.ipynb
+│   ├── 02_business_analysis.ipynb
+│   └── 03_experiment_analysis.ipynb
 │
 ├── .gitignore
 ├── README.md
